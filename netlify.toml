@@ -83,7 +83,10 @@
 # Compress responses (Netlify does this automatically, but explicit is fine)
 [functions]
   node_bundler = "esbuild"
-  included_files = ["**/*"]
+  # Do NOT set included_files = ["**/*"] here: that bundles the entire repo
+  # (node_modules, .next, public, etc.) into the server handler function and
+  # pushes it over Netlify's 250 MB function size limit. The Next.js runtime
+  # automatically traces and includes only the files the server needs.
 
 # Redirects handled by Next.js, but keep for defense-in-depth
 [[redirects]]
