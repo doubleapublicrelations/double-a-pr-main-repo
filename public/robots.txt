@@ -3,4 +3,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://doubleapr.com/sitemap.xml
+Sitemap: https://doubleapr.netlify.app/sitemap.xml
