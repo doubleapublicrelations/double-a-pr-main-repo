@@ -81,4 +81,5 @@
 .small:hover { box-shadow: none; transform: none; }
 .small .cardTitle { font-size: 1rem; }
 .small .cardExcerpt { display: none; }
+.small .cardBody { padding: 0; }
 .small .metaRow { margin-top: 4px; }

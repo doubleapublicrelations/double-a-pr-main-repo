@@ -1,6 +1,5 @@
 import './globals.css'
 import SiteChromeWrapper from '@/components/SiteChromeWrapper'
-import Script from 'next/script'
 import {
   SITE_NAME,
   SITE_TAGLINE,
@@ -61,24 +60,18 @@ const themeInit = `(function(){try{var t=localStorage.getItem('theme');if(t==='d
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-KE" data-theme="light">
+    <html lang="en-KE" data-theme="light" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500;1,9..144,600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-      </head>
-      <body>
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{ __html: themeInit }}
-        />
-        <Script
-          id="schema-json-ld"
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        <script
           type="application/ld+json"
-          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
         />
+      </head>
+      <body>
         <SiteChromeWrapper>{children}</SiteChromeWrapper>
       </body>
     </html>

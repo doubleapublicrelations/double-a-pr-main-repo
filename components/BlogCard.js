@@ -40,16 +40,18 @@ export default function BlogCard({ blog, variant = 'card' }) {
           <img ref={imgRef} src={src} alt={blog.title} loading={variant === 'lead' ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={(e) => { if (fb && e.target.src !== fb) e.target.src = fb }} />
         </Link>
       )}
-      {blog.is_breaking && variant === 'lead' && (
-        <span className="breakingChip" style={{ marginBottom: 8 }}>Breaking</span>
-      )}
-      <h3 className={styles.cardTitle}>
-        <Link href={href}>{blog.title}</Link>
-      </h3>
-      {blog.excerpt && variant !== 'compact' && variant !== 'small' && (
-        <p className={styles.cardExcerpt}>{blog.excerpt}</p>
-      )}
-      <Meta blog={blog} />
+      <div className={styles.cardBody}>
+        {blog.is_breaking && variant === 'lead' && (
+          <span className="breakingChip" style={{ marginBottom: 8 }}>Breaking</span>
+        )}
+        <h3 className={styles.cardTitle}>
+          <Link href={href}>{blog.title}</Link>
+        </h3>
+        {blog.excerpt && variant !== 'compact' && variant !== 'small' && (
+          <p className={styles.cardExcerpt}>{blog.excerpt}</p>
+        )}
+        <Meta blog={blog} />
+      </div>
     </article>
   )
 }
