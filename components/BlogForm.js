@@ -98,9 +98,17 @@ export default function BlogForm({ mode, action, blog = null, isAdmin = false })
             Cover image{' '}
             {blog?.cover_image_url && <span className="hint">— leave empty to keep current</span>}
           </span>
-          <input className="input" type="file" name="cover" accept="image/*" onChange={(e) => setFileName(e.target.files?.[0]?.name || '')} />
+          <input className="input" type="file" name="cover_file" accept="image/*" onChange={(e) => setFileName(e.target.files?.[0]?.name || '')} />
+          <span className={styles.fieldHint}>JPG, PNG, WebP or GIF, up to 5 MB.</span>
           {fileName && (
             <span className={styles.selectedFile}>Selected: {fileName}</span>
+          )}
+          {blog?.cover_image_url && (
+            <img
+              src={blog.cover_image_url}
+              alt="Current cover"
+              style={{ width: '100%', maxWidth: 280, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 8, marginTop: 8, display: 'block' }}
+            />
           )}
         </label>
         <label className="field">

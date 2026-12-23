@@ -6,8 +6,41 @@ import { revalidatePath } from 'next/cache'
 import { requireUser } from '@/lib/auth'
 import { getSupabaseAdmin, throwIfSupabaseError } from '@/lib/db'
 import { uniqueSlug } from '@/lib/blogs'
+import {
+  deleteBlogCoverByUrl,
+  isBlogCoverFile,
+  uploadBlogCover,
+  validateBlogCoverFile,
+} from '@/lib/blog-covers'
 
 const VALID_STATUSES = ['draft', 'pending', 'published', 'rejected']
+
+async function resolveCover(formData, existingUrl = null) {
+  const coverFile = formData.get('cover_file')
+  const coverUrl = String(formData.get('cover_url') || '').trim()
+
+  if (isBlogCoverFile(coverFile)) {
+    const fileError = validateBlogCoverFile(coverFile)
+    if (fileError) return { error: fileError }
+    try {
+      const uploaded = await uploadBlogCover(coverFile)
+      return { coverUrl: uploaded.url, uploadedPath: uploaded.path }
+    } catch (err) {
+      return { error: err?.message || 'Could not upload the cover image.' }
+    }
+  }
+
+  if (coverUrl) {
+    if (!/^(https?:\/\/|\/)/i.test(coverUrl)) {
+      return { error: 'Cover image URL must start with http://, https:// or /.' }
+    }
+    if (coverUrl.length > 500) return { error: 'Cover image URL must be 500 characters or fewer.' }
+    return { coverUrl }
+  }
+
+  // On edit, leaving the fields empty keeps the existing cover image.
+  return { coverUrl: existingUrl || null }
+}
 
 export async function createBlogAction(prevState, formData) {
   const { profile } = await requireUser('/dashboard')
@@ -16,12 +49,15 @@ export async function createBlogAction(prevState, formData) {
   const category = String(formData.get('category') || 'blog')
   const excerpt = String(formData.get('excerpt') || '').trim()
   const content = String(formData.get('content') || '').trim()
-  const coverUrl = String(formData.get('cover_url') || '').trim() || null
   const intent = String(formData.get('intent') || 'draft')
   const statusInput = String(formData.get('status') || 'draft')
 
   if (!title) return { error: 'Enter a headline.' }
   if (!content) return { error: 'Enter the blog body.' }
+
+  const cover = await resolveCover(formData)
+  if (cover.error) return { error: cover.error }
+  const coverUrl = cover.coverUrl
 
   let finalStatus = VALID_STATUSES.includes(statusInput) ? statusInput : 'draft'
   if (profile.role === 'admin') {
@@ -56,6 +92,7 @@ export async function createBlogAction(prevState, formData) {
     throwIfSupabaseError(error, 'Could not save the blog')
     saved = { id, slug }
   } catch (err) {
+    if (cover.uploadedPath) await deleteBlogCoverByUrl(coverUrl)
     return { error: err?.message || 'Could not save the blog. Please try again.' }
   }
 
@@ -74,7 +111,6 @@ export async function updateBlogAction(prevState, formData) {
   const category = String(formData.get('category') || 'blog')
   const excerpt = String(formData.get('excerpt') || '').trim()
   const content = String(formData.get('content') || '').trim()
-  const coverUrl = String(formData.get('cover_url') || '').trim() || null
   const intent = String(formData.get('intent') || 'draft')
   const statusInput = String(formData.get('status') || '')
 
@@ -84,7 +120,7 @@ export async function updateBlogAction(prevState, formData) {
   const supabase = getSupabaseAdmin()
   const { data: existing, error: existingError } = await supabase
     .from('blogs')
-    .select('id, author_id, status, slug, published_at')
+    .select('id, author_id, status, slug, published_at, cover_image_url')
     .eq('id', id)
     .maybeSingle()
   throwIfSupabaseError(existingError, 'Could not load the blog')
@@ -92,6 +128,10 @@ export async function updateBlogAction(prevState, formData) {
   if (existing.author_id !== profile.id && profile.role !== 'admin') {
     return { error: 'You can only edit your own blogs.' }
   }
+
+  const cover = await resolveCover(formData, existing.cover_image_url)
+  if (cover.error) return { error: cover.error }
+  const coverUrl = cover.coverUrl
 
   let finalStatus = existing.status
   if (profile.role === 'admin') {
@@ -122,7 +162,13 @@ export async function updateBlogAction(prevState, formData) {
       updated_at: now,
     })
     .eq('id', id)
-  throwIfSupabaseError(error, 'Could not update the blog')
+  if (error) {
+    if (cover.uploadedPath) await deleteBlogCoverByUrl(coverUrl)
+    throwIfSupabaseError(error, 'Could not update the blog')
+  }
+  if (existing.cover_image_url && existing.cover_image_url !== coverUrl) {
+    await deleteBlogCoverByUrl(existing.cover_image_url)
+  }
 
   revalidatePath('/', 'layout')
   revalidatePath('/blogs', 'layout')
@@ -137,7 +183,7 @@ export async function deleteBlogAction(formData) {
   const supabase = getSupabaseAdmin()
   const { data: existing, error: existingError } = await supabase
     .from('blogs')
-    .select('author_id, slug')
+    .select('author_id, slug, cover_image_url')
     .eq('id', id)
     .maybeSingle()
   throwIfSupabaseError(existingError, 'Could not load the blog')
@@ -148,6 +194,7 @@ export async function deleteBlogAction(formData) {
 
   const { error } = await supabase.from('blogs').delete().eq('id', id)
   throwIfSupabaseError(error, 'Could not delete the blog')
+  if (existing.cover_image_url) await deleteBlogCoverByUrl(existing.cover_image_url)
 
   revalidatePath('/', 'layout')
   revalidatePath('/blogs', 'layout')

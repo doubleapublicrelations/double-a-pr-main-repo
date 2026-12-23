@@ -15,29 +15,52 @@ function Meta({ blog }) {
   )
 }
 
+function absoluteUrl(value) {
+  if (!value) return null
+  try {
+    return new URL(value, window.location.href).href
+  } catch {
+    return value
+  }
+}
+
 export default function BlogCard({ blog, variant = 'card' }) {
   const href = `/blogs/${blog.slug}`
   const showImage = variant === 'lead' || variant === 'card'
-  const hasCover = Boolean(blog.cover_image_url)
-  const src = hasCover ? coverImageUrl(blog.cover_image_url) : null
+  const src = coverImageUrl(blog.cover_image_url)
   const fb = fallbackCoverImage()
   const imgRef = useRef(null)
 
   useEffect(() => {
-    if (!imgRef.current || !fb || !hasCover) return
+    if (!imgRef.current || !fb || !blog.cover_image_url) return
     const timer = setTimeout(() => {
-      if (imgRef.current && !imgRef.current.complete && imgRef.current.src !== fb) {
-        imgRef.current.src = fb
-      }
+      const img = imgRef.current
+      if (!img || img.complete) return
+      const fallback = absoluteUrl(fb)
+      if (img.src !== fallback) img.src = fallback
     }, 3000)
     return () => clearTimeout(timer)
-  }, [src, fb, hasCover])
+  }, [src, fb, blog.cover_image_url])
+
+  const handleError = (e) => {
+    const img = e.currentTarget
+    const fallback = absoluteUrl(fb)
+    if (!fallback) return
+    if (img.src !== fallback) img.src = fallback
+  }
 
   return (
     <article className={`${styles.card} ${styles[variant]}`}>
-      {showImage && hasCover && src && (
+      {showImage && src && (
         <Link href={href} className={styles.cardMedia} tabIndex={-1} aria-hidden="true">
-          <img ref={imgRef} src={src} alt={blog.title} loading={variant === 'lead' ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={(e) => { if (fb && e.target.src !== fb) e.target.src = fb }} />
+          <img
+            ref={imgRef}
+            src={src}
+            alt={blog.title}
+            loading={variant === 'lead' ? 'eager' : 'lazy'}
+            referrerPolicy="no-referrer"
+            onError={handleError}
+          />
         </Link>
       )}
       <div className={styles.cardBody}>
